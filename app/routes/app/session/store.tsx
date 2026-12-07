@@ -17,11 +17,10 @@
 import { createStore } from 'zustand/vanilla'
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import { useStore } from 'zustand'
-import { z } from 'zod'
-import { answerLogSchema, queueSchema, queueQuestion } from '~/lib/learn'
+import type { z } from 'zod'
+import { matchesAnswer, prepareQuestionChoices, type answerLogSchema, type QueueQuestion } from '~/lib/learn'
 
-type LearnQueue = z.infer<typeof queueSchema>
-type QueueQuestion = z.infer<typeof queueQuestion>
+type LearnQueue = QueueQuestion[]
 type AnswerLogEntry = z.infer<typeof answerLogSchema>[number]
 export interface FeedbackState {
   isVisible: boolean
@@ -55,43 +54,12 @@ export interface LearnStoreState {
 }
 
 
-const normalizeAnswer = (answer: string) => answer.trim().toLowerCase()
-
-const expandAnswerPart = (answer: string): string[] => {
-  const optional = answer.match(/\(([^()]*)\)/)
-  if (optional?.index !== undefined) {
-    const before = answer.slice(0, optional.index)
-    const after = answer.slice(optional.index + optional[0].length)
-
-    return [
-      ...expandAnswerPart(`${before}${after}`),
-      ...expandAnswerPart(`${before}${optional[1]}${after}`),
-    ]
-  }
-
-  const choices = answer.match(/\{([^{}]*)\}/)
-  if (choices?.index !== undefined) {
-    const before = answer.slice(0, choices.index)
-    const after = answer.slice(choices.index + choices[0].length)
-
-    return choices[1]
-      .split(',')
-      .flatMap((choice) => expandAnswerPart(`${before}${choice}${after}`))
-  }
-
-  return [answer]
-}
-
-const expandAnswerSyntax = (answer: string) => [
-  ...new Set([answer, ...answer.split('/').flatMap(expandAnswerPart)]),
-]
-
 export const createLearnStore = (initData: LearnStoreInitData) => {
   const initialAnswerLog = initData.answerLog ?? []
 
   return createStore<LearnStoreState>((set, get) => ({
     listId: initData.listId,
-    queue: initData.queue,
+    queue: initData.queue.map(prepareQuestionChoices),
     answerLog: initialAnswerLog,
     isComplete: initData.isComplete ?? initData.queue.length === 0,
     feedback: null,
@@ -107,11 +75,7 @@ export const createLearnStore = (initData: LearnStoreInitData) => {
         return false
       }
 
-      const isCorrect = currentQuestion.answer.some((expectedAnswer) =>
-        expandAnswerSyntax(expectedAnswer).some((allowedAnswer) =>
-          normalizeAnswer(allowedAnswer) === normalizeAnswer(answer)
-        ),
-      )
+      const isCorrect = matchesAnswer(answer, currentQuestion.answer)
 
       set({
         feedback: {
