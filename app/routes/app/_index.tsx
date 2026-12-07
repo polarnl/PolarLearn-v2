@@ -13,359 +13,219 @@
 //
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
-
-import { redirect, useLoaderData, useNavigate, useRevalidator } from "react-router";
-import i18n from "~/i18n";
-import { CheckSquare, Clock3, GraduationCap, Lightbulb, List, ListX, PencilLine, Play, Star } from "lucide-react";
-import { ScrollArea, ScrollBar } from "~/components/ui/scroll-area";
-import { Progress } from "~/components/ui/progress";
-import { Badge } from "~/components/ui/badge";
-import {
-  RecentListsSchema,
-  RecentSubjectsSchema,
-} from "~/lib/list";
-import z from "zod";
-import { subjects as subjectsList } from "~/lib/subjects";
 import { useMutation } from "@tanstack/react-query";
+import { ArrowRight, Ellipsis, List, Loader2, Plus, Search, Star, Trash2, X } from "lucide-react";
+import { Link, redirect, useLoaderData, useRevalidator } from "react-router";
 import { toast } from "sonner";
+import { Button } from "~/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "~/components/ui/dropdown-menu";
+import { useCreateList } from "~/hooks/use-create-list";
+import { t } from "~/i18n";
+import { getSubjectIcon, subjects } from "~/lib/subjects";
+import { appRouter } from "~/server/main";
 import { useTRPC } from "~/server/react";
 import { createCallerFactory, createTRPCContext } from "~/server/trpc";
 import type { Route } from "./+types/_index";
-import { appRouter } from "~/server/main";
-import { learningModes } from "~/lib/learn";
 
-interface LoaderData {
-  recentItems: {
-    recent_subjects: z.infer<typeof RecentSubjectsSchema>;
-    recent_lists: (z.infer<typeof RecentListsSchema>[number] & {
-      name?: string;
-      subject?: string;
-      authorId?: string;
-      authorName?: string;
-    })[];
-  };
-  recentSessions: {
-    id: string;
-    listId: string;
-    updatedAt: string;
-    mode: string;
-    list: {
-      id: string;
-      name: string;
-      subject: string;
-    };
-    progress: {
-      completed: number;
-      total: number;
-      percentage: number;
-    };
-  }[];
-}
-
-export async function loader(loaderArgs: Route.LoaderArgs) {
-  const headers = new Headers(loaderArgs.request.headers);
-  const context = await createTRPCContext({ headers, request: loaderArgs.request });
+export async function loader({ request }: Route.LoaderArgs) {
+  const context = await createTRPCContext({ headers: new Headers(request.headers), request });
   if (!context.user) {
-    const url = new URL(loaderArgs.request.url);
-    return redirect(`/auth/sign-in?next=${encodeURIComponent(`${url.pathname}${url.search}`)}`);
+    const { pathname, search } = new URL(request.url);
+    throw redirect(`/auth/sign-in?next=${encodeURIComponent(pathname + search)}`);
   }
+
   const caller = createCallerFactory(appRouter)(context);
   const [recentItems, recentSessions] = await Promise.all([
     caller.list.getRecentItems(),
     caller.learning.getRecentSessions(),
   ]);
 
-  return {
-    recentItems,
-    recentSessions,
-  };
+  return { recentLists: recentItems.recent_lists, recentSessions };
 }
 
+const listLinks = [
+  { to: "/app/mylists", title: "mylists.title", icon: List },
+  { to: "/app/favorites", title: "favorites.title", icon: Star },
+];
+
 export default function HomePage() {
-  const navigate = useNavigate();
+  const { recentLists, recentSessions } = useLoaderData<typeof loader>();
+  const [activeSession, ...otherSessions] = recentSessions;
+  const isEmpty = !activeSession && recentLists.length === 0;
   const revalidator = useRevalidator();
   const trpc = useTRPC();
-  const t = i18n.t;
-  const removeRecentListMutation = useMutation({
-    ...trpc.list.rmListFromRecent.mutationOptions(),
-    onSuccess: async () => {
-      await revalidator.revalidate();
-    },
-    onError: () => {
-      toast.error(t("errors.unknown"));
-    },
-  });
-  const removeSessionMutation = useMutation({
-    ...trpc.learning.rmSession.mutationOptions(),
-    onSuccess: async () => {
-      await revalidator.revalidate();
-    },
-    onError: () => {
-      toast.error(t("errors.unknown"));
-    }
-  });
+  const { createList, isCreating } = useCreateList();
 
-  const { recentItems, recentSessions } = useLoaderData<LoaderData>();
+  const removeRecentList = useMutation({
+    ...trpc.list.rmListFromRecent.mutationOptions(),
+    onSuccess: () => revalidator.revalidate(),
+    onError: () => toast.error(t("errors.unknown")),
+  });
+  const removeSession = useMutation({
+    ...trpc.learning.rmSession.mutationOptions(),
+    onSuccess: () => revalidator.revalidate(),
+    onError: () => toast.error(t("errors.unknown")),
+  });
 
   return (
-    <div className="flex min-w-0 flex-col p-4">
-      <h1 className="font-bold text-3xl">{t("home.quickstart")}</h1>
-      <ScrollArea className="w-full max-w-full overflow-hidden">
-        <div className="flex w-max flex-row gap-x-4">
-          <button
-            type="button"
-            className="flex flex-col gap-y-2 p-2 h-30 w-50 bg-neutral-100 dark:bg-neutral-800 dark:hover:bg-neutral-700 hover:bg-neutral-200 transition-all rounded-xl items-center justify-center cursor-pointer border-none"
-            onClick={() => {
-              void navigate("/app/favorites");
-            }}
-          >
-            <Star size={48} />
-            <h1 className="font-bold">{t("favorites.title")}</h1>
-          </button>
-          <button
-            type="button"
-            className="flex flex-col gap-y-2 p-2 h-30 w-50 bg-neutral-100 dark:bg-neutral-800 dark:hover:bg-neutral-700 hover:bg-neutral-200 transition-all rounded-xl items-center justify-center cursor-pointer border-none"
-            onClick={() => {
-              void navigate("/app/mylists");
-            }}
-          >
-            <List size={48} />
-            <h1 className="font-bold">{t("mylists.title")}</h1>
-          </button>
-        </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
-      <h1 className="font-bold text-3xl mt-4">{t("home.recentSubjects")}</h1>
-      <ScrollArea className="mt-4 w-full max-w-full overflow-hidden">
-        <div className="relative w-full">
-          {recentItems.recent_subjects.length === 0 && (
-            <div className="pointer-events-none absolute inset-0 z-20 flex items-center rounded-xl bg-neutral-900/40 px-6 text-center text-sm font-semibold text-white backdrop-blur-[1px]">
-              {t("home.noRecentSubjects")}
-            </div>
-          )}
-          <div className="flex w-max flex-row gap-x-4">
-            {recentItems.recent_subjects.length === 0
-              ? Object.entries(subjectsList).map(([subjectName, subject]) => {
-                const subjectLabel = t(subject.labelKey);
+    <div className="mx-auto w-full max-w-5xl min-w-0 px-4 pt-7 pb-12 sm:px-8 sm:pt-10">
+      <h1 className="mb-6 text-3xl font-semibold tracking-tight sm:text-4xl">{t("home.dashboardTitle")}</h1>
 
-                return (
-                  <div
-                    key={subjectName}
-                    className="relative flex flex-col gap-y-2 p-2 h-20 w-50 bg-neutral-200 cursor-not-allowed dark:bg-neutral-700 rounded-xl items-center justify-center before:absolute before:inset-0 before:bg-black/30 before:rounded-xl"
-                  >
-                    <img
-                      src={subject.icon}
-                      alt={subjectLabel}
-                      className="h-8 w-8 relative z-10"
-                    />
-                    <h2 className="font-bold relative z-10">
-                      {subjectLabel}
-                    </h2>
-                  </div>
-                );
-              })
-              : recentItems.recent_subjects.map((subjectName) => {
-                const subject = subjectsList[subjectName];
-                if (subjectName === "other") return null;
-                const subjectLabel = t(subject.labelKey);
-                return (
-                  <div
-                    key={subjectName}
-                    className="relative flex flex-col gap-y-2 p-2 h-24 w-50 bg-neutral-100 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-all cursor-pointer dark:bg-neutral-800 rounded-xl items-center justify-center"
-                  >
-                    <img
-                      src={subject.icon}
-                      alt={subjectLabel}
-                      className="h-8 w-8 relative z-10"
-                    />
-                    <h2 className="font-bold relative z-10">
-                      {subjectLabel}
-                    </h2>
-                  </div>
-                );
-              })}
+      {activeSession && (
+        <section aria-labelledby="resume-heading" className="mb-8">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 id="resume-heading" className="text-xl font-semibold tracking-tight">
+              {t("home.resumeSession")}
+            </h2>
+            <SessionMenu
+              name={activeSession.list.name}
+              isRemoving={removeSession.isPending}
+              onRemove={() => removeSession.mutate({ sessionId: activeSession.id })}
+            />
           </div>
+          <div className="flex items-center gap-3 rounded-xl border border-border bg-card px-3 py-3 sm:px-4">
+            {getSubjectIcon(activeSession.list.subject as keyof typeof subjects, { className: "size-5 shrink-0" })}
+            <p className="min-w-0 flex-1 wrap-break-word text-sm font-semibold sm:text-base">
+              {activeSession.list.name}
+            </p>
+            <Button asChild className="h-10 gap-2 px-3">
+              <Link to={`/app/session/${activeSession.id}`}>
+                {t("home.resumeAction")}
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {isEmpty && (
+        <section aria-labelledby="start-heading" className="mb-8 rounded-xl border border-border bg-card px-5 py-6 sm:px-7">
+          <h2 id="start-heading" className="text-xl font-semibold">{t("home.startTitle")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("home.startDescription")}</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="lg"
+              className="h-10 gap-2 px-4"
+              disabled={isCreating}
+              onClick={createList}
+            >
+              {isCreating ? <Loader2 className="animate-spin" /> : <Plus />}
+              {t("home.newList")}
+            </Button>
+            <Button asChild size="lg" variant="outline" className="h-10 gap-2 px-4">
+              <Link to="/app/search/lists">
+                <Search aria-hidden="true" />
+                {t("home.findList")}
+              </Link>
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <div className={isEmpty ? "max-w-md" : "grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"}>
+        {!isEmpty && (
+          <section aria-labelledby="recent-lists-heading" className="min-w-0">
+            <h2 id="recent-lists-heading" className="mb-3 text-xl font-semibold tracking-tight">{t("home.recentLists")}</h2>
+            {recentLists.length === 0 ? (
+              <p className="rounded-xl border border-border px-4 py-4 text-sm text-muted-foreground">{t("home.noOpenedLists")}</p>
+            ) : (
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                {recentLists.map((list) => {
+                  const subject = subjects[list.subject as keyof typeof subjects];
+                  return (
+                    <li key={list.id} className="flex min-w-0 items-center gap-3 px-3 py-2.5 sm:px-4">
+                      {subject ? (
+                        <img src={subject.icon} alt="" className="size-5 shrink-0" />
+                      ) : (
+                        <List className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <Link className="line-clamp-2 rounded-sm text-sm font-semibold wrap-break-word underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring" to={`/app/viewlist/${list.id}`}>
+                          {list.name}
+                        </Link>
+                        <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+                          {subject && <span>{t(subject.labelKey)}</span>}
+                          <Link className="max-w-full truncate rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring" to={`/app/viewuser/${list.user.id}`}>
+                            {list.user.displayUsername ?? list.user.name}
+                          </Link>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-10 text-muted-foreground"
+                        aria-label={t("home.removeRecentList", { name: list.name })}
+                        title={t("home.removeRecentList", { name: list.name })}
+                        disabled={removeRecentList.isPending}
+                        onClick={() => removeRecentList.mutate({ listId: list.id })}
+                      >
+                        <X />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        )}
+
+        <div className="min-w-0 space-y-7">
+          <nav aria-labelledby="library-heading">
+            <h2 id="library-heading" className="mb-3 text-xl font-semibold tracking-tight">{t("home.library")}</h2>
+            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+              {listLinks.map(({ to, title, icon: Icon }) => (
+                <li key={to}>
+                  <Link to={to} className="flex min-h-11 items-center gap-3 px-4 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+                    <Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+                    {t(title)}
+                    <ArrowRight className="ml-auto size-4 text-muted-foreground" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+
+          {otherSessions.length > 0 && (
+            <section aria-labelledby="other-sessions-heading">
+              <h2 id="other-sessions-heading" className="mb-3 text-xl font-semibold tracking-tight">{t("home.otherSessions")}</h2>
+              <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+                {otherSessions.map((session) => (
+                  <li key={session.id} className="flex items-center gap-2 py-2 pr-2">
+                    <Link to={`/app/session/${session.id}`} className="min-w-0 flex-1 rounded-sm py-1 pl-4 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+                      <span className="line-clamp-2 wrap-break-word">{session.list.name}</span>
+                    </Link>
+                    <SessionMenu
+                      name={session.list.name}
+                      isRemoving={removeSession.isPending}
+                      onRemove={() => removeSession.mutate({ sessionId: session.id })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
-        <ScrollBar orientation="horizontal" />
-      </ScrollArea>
-      <h1 className="font-bold text-3xl mt-4">{t("home.recentLists")}</h1>
-
-      <div className="mt-4 flex w-full flex-col gap-y-3">
-        {recentItems.recent_lists.length === 0 ? (
-          <EmptyRecentBlock>{t("home.noRecentLists")}</EmptyRecentBlock>
-        ) : (
-          recentItems.recent_lists.map((list: any) => {
-            const hasSubject =
-              typeof list.subject === "string" &&
-              Object.prototype.hasOwnProperty.call(subjectsList, list.subject);
-            const subject = hasSubject
-              ? subjectsList[list.subject as keyof typeof subjectsList]
-              : null;
-            const subjectLabel = subject ? t(subject.labelKey) : null;
-
-            return (
-              <div
-                key={list.id}
-                role="button"
-                tabIndex={0}
-                className="grid w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-x-4 rounded-xl bg-neutral-200 hover:bg-neutral-300 px-4 py-3 dark:bg-neutral-800 dark:hover:bg-neutral-700 transition-all cursor-pointer"
-                onClick={() => {
-                  void navigate(`/app/viewlist/${list.id}`);
-                }}
-              >
-                <button
-                  type="button"
-                  className="flex min-w-0 items-center gap-x-3 text-left"
-                >
-                  {subject ? (
-                    <img
-                      src={subject.icon}
-                      alt={subjectLabel ?? ""}
-                      className="h-6 w-6 shrink-0"
-                    />
-                  ) : (
-                    <List size={20} className="shrink-0" />
-                  )}
-                  <span className="truncate text-base font-semibold">
-                    {list.name ?? t("lists.namePlaceholder")}
-                  </span>
-                </button>
-                {list.user?.id ? (
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void navigate(`/app/viewuser/${list.user.id}`);
-                    }}
-                    className="justify-self-center font-bold truncate text-sm text-neutral-600 underline-offset-2 hover:underline dark:text-neutral-300"
-                  >
-                    {list.user?.name ?? list.user?.id}
-                  </button>
-                ) : (
-                  <span className="justify-self-center truncate text-sm text-neutral-600 dark:text-neutral-300">
-                    {t("lists.unknownAuthor")}
-                  </span>
-                )}
-
-                <span className="shrink-0 text-sm items-center gap-4 text-neutral-600 dark:text-neutral-300 flex flex-row">
-                  {new Date(list.updatedAt).toLocaleDateString("nl-NL")}
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      removeRecentListMutation.mutate({ listId: list.id });
-                    }}
-                    className="h-10 w-10 bg-neutral-300 dark:bg-neutral-700 hover:dark:bg-neutral-600 text-red-400 rounded-full items-center justify-center flex transition-all disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <ListX />
-                  </button>
-                </span>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-      <h1 className="mt-4 text-3xl font-bold">{t("home.recentSessions")}</h1>
-      <div className="mt-4 flex w-full flex-col gap-y-3">
-        {recentSessions.length === 0 ? (
-          <EmptyRecentBlock>{t("home.noRecentSessions")}</EmptyRecentBlock>
-        ) : (
-          recentSessions.map((session) => {
-            const subject =
-              subjectsList[session.list.subject as keyof typeof subjectsList];
-            const subjectLabel = subject ? t(subject.labelKey) : null;
-
-            return (
-              <div
-                key={session.id}
-                role="button"
-                tabIndex={0}
-                className="grid w-full grid-cols-1 gap-x-4 gap-y-2 rounded-xl bg-neutral-200 px-4 py-3 transition-all hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 cursor-pointer lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)] lg:items-center"
-                onClick={() => {
-                  void navigate(`/app/session/${session.id}`);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    void navigate(`/app/session/${session.id}`);
-                  }
-                }}
-              >
-                <div className="flex min-w-0 items-center gap-x-3">
-                  {subject ? (
-                    <img
-                      src={subject.icon}
-                      alt={subjectLabel ?? ""}
-                      className="h-6 w-6 shrink-0"
-                    />
-                  ) : (
-                    <Clock3 size={20} className="shrink-0" />
-                  )}
-                  <div className="min-w-0">
-                    <span className="flex items-center gap-2">
-                      <span className="truncate text-base font-semibold">
-                        {session.list.name ?? "Internal Error Occurred"}
-                      </span>
-                      {(() => {
-                        const modeConfig = learningModes.find(m => m.mode === session.mode);
-                        if (!modeConfig) return null;
-                        const Icon = modeConfig.icon;
-                        return (
-                          <Badge variant={"outline"} className="dark:bg-neutral-700 dark:text-white text-black bg-neutral-300 rounded-sm">
-                            <Icon className="size-3" />
-                            {modeConfig.title}
-                          </Badge>
-                        );
-                      })()}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-x-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-2 flex items-center justify-between gap-x-3 text-sm text-neutral-600 dark:text-neutral-300">
-                      <span>
-                        {t("learn.session.progress", {
-                          completed: session.progress.completed,
-                          total: session.progress.total,
-                        })}
-                      </span>
-                      <span>
-                        {t("learn.session.percentage", {
-                          percentage: session.progress.percentage,
-                        })}
-                      </span>
-                    </div>
-                    <Progress
-                      value={session.progress.percentage}
-                      className="h-2"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-neutral-300 text-neutral-700 transition-all hover:bg-neutral-400 dark:bg-neutral-700 dark:text-neutral-100 dark:hover:bg-neutral-600"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      removeSessionMutation.mutate({ sessionId: session.id });
-                    }}
-                  >
-                    <ListX className="text-red-400" />
-                  </button>
-                </div>
-              </div>
-            );
-          })
-        )}
       </div>
     </div>
   );
 }
 
-function EmptyRecentBlock({ children }: { children: React.ReactNode }) {
+function SessionMenu({ name, isRemoving, onRemove }: { name: string; isRemoving: boolean; onRemove: () => void }) {
   return (
-    <div className="rounded-xl bg-neutral-100 px-5 py-4 text-sm font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-200">
-      {children}
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" className="size-10 text-muted-foreground" aria-label={t("home.sessionOptions", { name })}>
+          <Ellipsis aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem variant="destructive" disabled={isRemoving} onSelect={onRemove}>
+          <Trash2 aria-hidden="true" />
+          {t("home.deleteSession")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -29,6 +29,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { toast } from "sonner";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 import { SearchBar } from "./searchBar";
+import { useCreateList } from "~/hooks/use-create-list";
 import { notificationIcons } from "~/lib/notifications";
 
 export function TopBar() {
@@ -37,7 +38,6 @@ export function TopBar() {
   const [searchParams] = useSearchParams()
   const theme = rootData?.theme ?? "dark"
   const t = i18n.t;
-  const userName = rootData?.user.name ?? t("userMenu.guest")
   const rpc = useTRPC()
   const navigate = useNavigate()
   const revalidator = useRevalidator()
@@ -46,15 +46,7 @@ export function TopBar() {
   const [requiresModeratorApproval, setRequiresModeratorApproval] = useState(false)
   const [onlyModsCanAddLists, setOnlyModsCanAddLists] = useState(false)
 
-  const createList = useMutation({
-    ...rpc.list.createList.mutationOptions(),
-    onSuccess: async (data) => {
-      await navigate(`/app/editlist/${data.id}`)
-    },
-    onError: () => {
-      toast.error(t("lists.create.error"))
-    }
-  })
+  const { createList, isCreating } = useCreateList();
   const createGroup = useMutation({
     ...rpc.groups.createGroup.mutationOptions(),
     onSuccess: async (data) => {
@@ -116,9 +108,6 @@ export function TopBar() {
         className="md:hidden shrink-0"
         scheme={theme}
       />
-      {location.pathname === "/app" && (
-        <h1 className="text-2xl font-bold">👋 {t("home.welcomeText", { username: userName })}</h1>
-      )}
       {location.pathname === "/app/forum" && (
         <h1 className="text-2xl font-bold">{t("navigation.forum")}</h1>
       )}
@@ -233,7 +222,7 @@ export function TopBar() {
         </Popover>
       ) : null}
       <Popover>
-        <PopoverTrigger>
+        <PopoverTrigger aria-label={t("topbar.new")}>
           <div className="h-10 w-10 flex flex-row items-center justify-center rounded-full bg-neutral-200 cursor-pointer hover:bg-neutral-300 dark:bg-neutral-800 dark:hover:bg-neutral-700 transition-all">
             <Plus />
           </div>
@@ -246,19 +235,14 @@ export function TopBar() {
           </PopoverHeader>
           <Button
             variant="transparent"
-            onClick={() => {
-              createList.mutate({
-                name: t("lists.namePlaceholder"),
-                subject: "other"
-              })
-            }}
+            onClick={createList}
             scheme={theme}
-            icon={createList.isPending ? (
+            icon={isCreating ? (
               <Loader2 className="animate-spin" />
             ) : (
               <List />
             )}
-            disabled={createList.isPending}
+            disabled={isCreating}
           >
             <span className="ml-2">{t("lists.create.createList")}</span>
           </Button>
