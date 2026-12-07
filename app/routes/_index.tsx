@@ -14,300 +14,137 @@
 // You should have received a copy of the GNU Affero General Public License
 // along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import { useRef, useEffect } from "react";
-import pl_logo from "~/img/polarlearn.svg";
-import pnl_logo from "~/img/pnl.svg";
-import { Button } from "@polarnl/polarui-react";
-import { useNavigate, useRouteLoaderData } from "react-router";
+import { ArrowDown, ArrowRight, ArrowUpRight, MessageCircle, UsersRound } from "lucide-react";
+import { Link, useRouteLoaderData } from "react-router";
+import { Button } from "~/components/ui/button";
 import i18n from "~/i18n";
+import polarLearnLogo from "~/img/polarlearn.svg";
+import type { loader as rootLoader } from "~/root";
 
-function DescriptionReveal() {
-  const rootData = useRouteLoaderData("root");
-  const theme = rootData?.theme ?? "dark";
-  const textColorClass = theme === "dark" ? "text-white" : "text-gray-800";
+const t = i18n.t;
+const repository = "https://github.com/polarnl/PolarLearn-v2";
+const container = "mx-auto w-[calc(100%-2.5rem)] max-w-256 md:w-[calc(100%-4rem)] lg:w-[calc(100%-6rem)]";
+const navLink = "text-sm font-semibold text-neutral-600 transition-colors hover:text-sky-700 dark:text-neutral-300 dark:hover:text-sky-400";
+const actionButton = "min-h-11 gap-2 px-4";
+const startButton = `${actionButton} bg-sky-400 text-neutral-950 hover:bg-sky-300`;
+const sectionHeading = "text-2xl leading-tight font-bold tracking-tight sm:text-3xl";
+const rows = "mt-4 divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-neutral-700 dark:border-neutral-700";
+const enter = "motion-safe:animate-in motion-safe:fade-in-50 motion-safe:slide-in-from-bottom-4 motion-safe:duration-700 motion-safe:ease-out";
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const wordRefsRef = useRef<(HTMLSpanElement | null)[]>([]);
-  const tlRef = useRef<any>(null);
+const features = ["lists", "practice", "progress"];
 
-  useEffect(() => {
-    let mounted = true;
-    let tl: any = null;
+const communityLinks = [
+  { name: "groups", path: "/app/groups", Icon: UsersRound },
+  { name: "forum", path: "/app/forum/posts", Icon: MessageCircle },
+];
 
-    void (async () => {
-      const gsapMod = await import("gsap");
-      const gsap = (gsapMod as any).default ?? gsapMod;
-      if (!mounted) return;
-
-      const words = wordRefsRef.current;
-      if (!words.length) return;
-
-      tlRef.current?.kill?.();
-
-      gsap.set(containerRef.current, { opacity: 0 });
-      gsap.set(words, { filter: "blur(8px)", opacity: 0 });
-
-      tl = gsap.timeline();
-      tlRef.current = tl;
-
-      tl.to(containerRef.current, { opacity: 1, duration: 0 }, 0);
-
-      words.forEach((word, index) => {
-        tl.to(
-          word,
-          {
-            filter: "blur(0px)",
-            opacity: 1,
-            duration: 0.6,
-            ease: "power2.out",
-          },
-          index * 0.15
-        );
-      });
-    })();
-
-    return () => {
-      mounted = false;
-      tl?.kill();
-    };
-  }, [theme]);
-
-  const description = i18n.t("home.description");
-  const words = description.split(" ");
-
+function Brand() {
   return (
-    <p
-      ref={containerRef}
-      className={`opacity-0 text-[clamp(14px,2vw,18px)] ${textColorClass}`}
-    >
-      {words.map((word, index) => (
-        <span
-          key={index}
-          className="mr-[0.25em] inline-block text-4xl font-bold"
-          ref={(el) => {
-            wordRefsRef.current[index] = el;
-          }}
-        >
-          {word}
-        </span>
-      ))}
-    </p>
-  );
-}
-
-function TextRevealInline() {
-  const rootData = useRouteLoaderData("root");
-  const theme = rootData?.theme ?? "dark";
-  const learnColorClass = theme === "dark" ? "text-white stroke-white" : "text-gray-500 stroke-gray-500";
-
-  const outerTextRef = useRef<SVGTextElement | null>(null);
-  const innerSvgRef = useRef<SVGSVGElement | null>(null);
-  const clipRectRef = useRef<SVGRectElement | null>(null);
-  const logoRef = useRef<HTMLImageElement | null>(null);
-  const pnlRef = useRef<HTMLDivElement | null>(null);
-  const groupRef = useRef<HTMLDivElement | null>(null);
-  const textWrapperRef = useRef<HTMLDivElement | null>(null);
-  const tlRef = useRef<any>(null);
-
-  useEffect(() => {
-    let mounted = true;
-
-    (async () => {
-      if (!mounted) return;
-
-      const gsapMod = await import("gsap");
-      const gsap = (gsapMod as any).default ?? gsapMod;
-      const scrollMod = await import("gsap/ScrollTrigger");
-      const ScrollTrigger = (scrollMod as any).ScrollTrigger ?? (scrollMod as any).default ?? scrollMod;
-      gsap.registerPlugin(ScrollTrigger);
-
-      const outerText = outerTextRef.current;
-      const innerSvg = innerSvgRef.current;
-      const logo = logoRef.current;
-      const textWrap = textWrapperRef.current;
-      const group = groupRef.current;
-      const clipRect = clipRectRef.current;
-      if (!outerText || !innerSvg || !logo || !textWrap || !clipRect || !group) return;
-
-      tlRef.current?.kill?.();
-
-      gsap.set(outerText, {
-        strokeDasharray: 900,
-        strokeDashoffset: 900,
-      });
-      gsap.set(clipRect, { attr: { width: 0 } });
-      const logoWidth = 72;
-      const gap = -15;
-      gsap.set(logo, { position: "absolute", left: -(logoWidth + gap) - 120, top: "50%", y: "-50%", opacity: 0, width: logoWidth });
-      gsap.set(textWrap, { x: 0 });
-
-      const tl = gsap.timeline();
-      tlRef.current = tl;
-
-      tl.to(outerText, { strokeDashoffset: 0, duration: 2, ease: "power2.inOut" }, 0);
-
-      tl.to(
-        clipRect,
-        { attr: { width: 540 }, duration: 2 / 3, ease: "power1.in" },
-        2 * 0.55,
-      );
-
-      const groupRect = group.getBoundingClientRect();
-      const outerTextRect = outerText.getBoundingClientRect();
-      const finalLogoLeft = outerTextRect.left - groupRect.left - logoWidth - gap;
-      const textShift = (logoWidth + gap) / 2;
-
-      tl.to(logo, { left: finalLogoLeft, opacity: 1, duration: 0.6, ease: "power2.out" }, ">+0.15");
-      tl.to(textWrap, { x: textShift, duration: 0.6, ease: "power2.out" }, "<");
-
-      const pnlContainer = pnlRef.current;
-      if (pnlContainer) {
-        const pnlRect = pnlContainer.getBoundingClientRect();
-        const pnlHeight = pnlRect.height || 40;
-        const gapAbove = 12;
-        const baseTop = outerTextRect.top - groupRect.top - pnlHeight - gapAbove;
-
-        gsap.set(pnlContainer, { top: baseTop, y: -120, opacity: 0 });
-        tl.to(pnlContainer, { y: 0, opacity: 1, duration: 0.6, ease: "power2.out" }, ">+0.15");
-      }
-
-      return () => tl.kill();
-    })();
-
-    return () => {
-      mounted = false;
-      tlRef.current?.kill?.();
-    };
-  }, [theme]);
-
-  const textProps = {
-    x: "50%",
-    y: "55%",
-    dominantBaseline: "middle" as const,
-    textAnchor: "middle" as const,
-    fontSize: "clamp(40px, 7vw, 56px)",
-    fontWeight: 500 as const,
-  };
-  return (
-    <div
-      className="flex w-full items-center justify-center gap-[clamp(16px,6vw,40px)] -mb-16"
-    >
-      <div ref={groupRef} className="relative inline-block w-[min(90vw,900px)] max-w-225">
-        <img ref={logoRef} src={pl_logo} alt="PolarLearn" className="block h-auto w-0" />
-
-        <div
-          ref={pnlRef}
-          className="pointer-events-none absolute left-1/2 top-0 flex -translate-x-1/2 items-center gap-2 opacity-0"
-        >
-          <img src={pnl_logo} alt="PolarNL" className="block h-8 w-auto" />
-          <div className={`text-[18px] font-semibold leading-none ${learnColorClass}`}>{"PolarNL Group Presents"}</div>
-        </div>
-
-        <div ref={textWrapperRef} className="grid w-full place-items-center">
-          <svg className="col-start-1 row-start-1 w-full overflow-visible" viewBox="0 0 540 110" aria-hidden>
-            <defs>
-              <linearGradient id="polarGradientStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="rgb(56, 189, 248)" />
-                <stop offset="100%" stopColor="rgb(191, 219, 254)" />
-              </linearGradient>
-            </defs>
-            <text
-              ref={outerTextRef}
-              {...textProps}
-              fill="none"
-              strokeWidth={1}
-              strokeDasharray={900}
-              strokeDashoffset={900}
-            >
-              <tspan stroke="url(#polarGradientStroke)">Polar</tspan>
-              <tspan stroke={theme === "dark" ? "#ffffff" : "#6b7280"}>Learn</tspan>
-            </text>
-          </svg>
-
-          {/* filled layer */}
-          <svg ref={innerSvgRef} className="col-start-1 row-start-1 w-full overflow-visible" viewBox="0 0 540 110" aria-hidden>
-            <defs>
-              <clipPath id="fillClip">
-                <rect ref={clipRectRef} x="0" y="0" width="0" height="110" />
-              </clipPath>
-              <linearGradient id="polarGradient" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="rgb(56, 189, 248)" />
-                <stop offset="100%" stopColor="rgb(191, 219, 254)" />
-              </linearGradient>
-              <linearGradient id="polarGradientStrokeFill" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="rgb(56, 189, 248)" />
-                <stop offset="100%" stopColor="rgb(191, 219, 254)" />
-              </linearGradient>
-            </defs>
-            <text {...textProps} strokeWidth={0.5} clipPath="url(#fillClip)">
-              <tspan fill="url(#polarGradient)" stroke="url(#polarGradientStrokeFill)">Polar</tspan>
-              <tspan fill={theme === "dark" ? "#ffffff" : "#6b7280"} stroke={theme === "dark" ? "#ffffff" : "#6b7280"}>Learn</tspan>
-            </text>
-          </svg>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AnimatedButton() {
-  const buttonRef = useRef<HTMLDivElement | null>(null);
-  const tlRef = useRef<any>(null);
-
-  useEffect(() => {
-    let mounted = true;
-    let tl: any = null;
-
-    void (async () => {
-      const gsapMod = await import("gsap");
-      const gsap = (gsapMod as any).default ?? gsapMod;
-      if (!mounted) return;
-
-      const button = buttonRef.current;
-      if (!button) return;
-
-      tlRef.current?.kill?.();
-
-      gsap.set(button, { opacity: 0, y: 40 });
-
-      tl = gsap.timeline();
-      tlRef.current = tl;
-
-      tl.to(button, {
-        opacity: 1,
-        y: 0,
-        duration: 0.6,
-        ease: "power2.out",
-      });
-    })();
-
-    return () => {
-      mounted = false;
-      tl?.kill();
-    };
-  }, []);
-  const nav = useNavigate()
-
-  return (
-    <div ref={buttonRef} className="opacity-0">
-      <Button onClick={() => {
-        nav("/auth/sign-in")
-      }}>
-        Start met leren
-      </Button>
-    </div>
+    <Link to="/" className="flex w-fit items-center gap-2.5 text-lg font-bold tracking-tight">
+      <img className="shrink-0" src={polarLearnLogo} alt="" width={32} height={32} />
+      <span className="max-[360px]:sr-only">PolarLearn</span>
+    </Link>
   );
 }
 
 export default function Home() {
-  return (
-    <main className="flex flex-col items-center justify-center gap-3 w-full py-12">
-      <TextRevealInline />
-      <div className="h-4" />
-      <DescriptionReveal />
-      <div className="h-4" />
+  const signedIn = Boolean(useRouteLoaderData<typeof rootLoader>("root")?.user.id);
+  const startPath = signedIn ? "/app" : "/auth/sign-up";
+  const startLabel = t(signedIn ? "landing.cta.dashboard" : "auth.actions.signup");
 
-      <AnimatedButton />
-    </main>
+  return (
+    <div className="min-h-svh bg-white text-neutral-900 scheme-light [&_a:focus-visible]:outline-2 [&_a]:outline-offset-4 [&_a]:outline-sky-700 motion-reduce:[&_*]:transition-none dark:bg-neutral-900 dark:text-white dark:scheme-dark dark:[&_a]:outline-sky-400">
+      <a className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-20 focus:rounded-lg focus:bg-white focus:px-4 focus:py-3 dark:focus:bg-neutral-900" href="#hoofdpagina">{t("landing.nav.skip")}</a>
+      <header className={`${container} flex min-h-17 items-center justify-between gap-2 md:min-h-20`}>
+        <Brand />
+        <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          {!signedIn && <Link className={navLink} to="/auth/sign-in">{t("auth.actions.login")}</Link>}
+          <Button asChild size="lg" className={`${startButton} max-sm:px-2.5`}>
+            <Link to={startPath}>{startLabel}</Link>
+          </Button>
+        </div>
+      </header>
+      <main id="hoofdpagina" tabIndex={-1}>
+        <section className={`${container} border-t border-neutral-200 py-14 text-center md:py-20 dark:border-neutral-700`} aria-labelledby="landing-title">
+          <h1 id="landing-title" className={`${enter} mx-auto max-w-[20ch] text-4xl leading-[1.08] font-bold tracking-tight text-balance [word-spacing:0.035em] sm:text-5xl lg:max-w-none lg:text-6xl`}>
+            {t("landing.hero.title")}
+          </h1>
+          <div className={`${enter} mt-5 motion-safe:delay-75`}>
+            <p className="mx-auto max-w-[46ch] text-base leading-relaxed sm:text-lg text-neutral-600 dark:text-neutral-300">{t("landing.hero.description")}</p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <Button asChild size="lg" className={startButton}>
+                <Link to={startPath}>{startLabel}<ArrowRight aria-hidden="true" /></Link>
+              </Button>
+              <a className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-sky-700 underline-offset-4 hover:underline dark:text-sky-400" href="#mogelijkheden">
+                {t("landing.cta.explore")}<ArrowDown className="size-4" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <div className={`${container} grid gap-8 border-t border-neutral-200 py-8 md:grid-cols-2 md:gap-16 md:py-12 dark:border-neutral-700`}>
+          <section id="mogelijkheden" className="min-w-0 scroll-mt-6" aria-labelledby="landing-features-title">
+            <h2 id="landing-features-title" className={sectionHeading}>{t("landing.features.title")}</h2>
+            <dl className={rows}>
+              {features.map((name) => (
+                <div key={name} className="py-3">
+                  <dt className="font-semibold">{t(`landing.features.${name}.title`)}</dt>
+                  <dd className="mt-1 text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+                    {t(`landing.features.${name}.description`)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          <section id="samen-leren" className="min-w-0 scroll-mt-6" aria-labelledby="landing-community-title">
+            <h2 id="landing-community-title" className={sectionHeading}>{t("landing.community.title")}</h2>
+            <ul className={rows}>
+              {communityLinks.map(({ name, path, Icon }) => (
+                <li key={name}>
+                  <Link
+                    to={signedIn ? path : `/auth/sign-in?next=${encodeURIComponent(path)}`}
+                    className="group flex items-start gap-3 py-3 hover:text-sky-700 dark:hover:text-sky-400"
+                  >
+                    <Icon className="mt-0.5 size-5 shrink-0 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
+                    <span className="grow">
+                      <span className="block font-semibold">{t(`landing.community.${name}.title`)}</span>
+                      <span className="mt-1 block text-sm leading-6 text-neutral-600 dark:text-neutral-300">
+                        {t(`landing.community.${name}.description`)}
+                      </span>
+                    </span>
+                    <ArrowRight className="mt-1 size-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-1" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <section
+          id="open-source"
+          className={`${container} scroll-mt-6 border-t border-neutral-200 py-8 sm:py-10 dark:border-neutral-700`}
+          aria-labelledby="landing-open-title"
+        >
+          <h2 id="landing-open-title" className={sectionHeading}>{t("landing.openSource.title")}</h2>
+          <p className="mt-3 max-w-[58ch] leading-7 text-neutral-600 dark:text-neutral-300">{t("landing.openSource.description")}</p>
+        </section>
+      </main>
+
+      <footer className={`${container} flex flex-col gap-5 border-t border-neutral-200 py-6 sm:flex-row sm:items-center sm:justify-between dark:border-neutral-700`}>
+        <p className="text-sm text-neutral-600 dark:text-neutral-300">{t("landing.footer.credit")}</p>
+        <nav aria-label={t("landing.footer.navigation")}>
+          <ul className="flex flex-wrap gap-x-5 gap-y-2">
+            <li><a className={navLink} href="#mogelijkheden">{t("landing.cta.explore")}</a></li>
+            <li><a className={navLink} href="#samen-leren">{t("landing.community.title")}</a></li>
+            <li>
+              <a className={`${navLink} inline-flex items-center gap-1.5`} href={repository}>
+                {t("landing.footer.source")}<ArrowUpRight className="size-3.5" aria-hidden="true" />
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </footer>
+    </div>
   );
 }

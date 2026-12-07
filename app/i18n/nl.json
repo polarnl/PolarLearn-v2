@@ -15,6 +15,54 @@
     "resumeSession": "Verder leren",
     "learn": "Leren"
   },
+  "landing": {
+    "nav": {
+      "skip": "Direct naar inhoud"
+    },
+    "cta": {
+      "dashboard": "Naar mijn dashboard",
+      "explore": "Oefenvormen"
+    },
+    "hero": {
+      "title": "Overhoor jezelf met PolarLearn",
+      "description": "Maak een lijst met woorden of begrippen en overhoor jezelf voor je toets."
+    },
+    "features": {
+      "title": "Zelf oefenen",
+      "lists": {
+        "title": "Maak een lijst",
+        "description": "Voeg woorden en begrippen toe of zoek een lijst die iemand al heeft gedeeld."
+      },
+      "practice": {
+        "title": "Kies hoe je oefent",
+        "description": "Typ je antwoorden, oefen met hints of gebruik meerkeuzevragen."
+      },
+      "progress": {
+        "title": "Bekijk je resultaten",
+        "description": "Na je sessie zie je welke vragen je goed beantwoordde en welke je nog kunt oefenen."
+      }
+    },
+    "community": {
+      "title": "Samen leren",
+      "groups": {
+        "title": "Groepen",
+        "description": "Verzamel en deel lijsten met je klas of studiegroep."
+      },
+      "forum": {
+        "title": "Forum",
+        "description": "Stel een vraag over een vak of help iemand met een antwoord."
+      }
+    },
+    "openSource": {
+      "title": "Gratis en open source",
+      "description": "Iedereen kan PolarLearn gebruiken. Op GitHub kun je de broncode bekijken, problemen melden en verbeteringen voorstellen."
+    },
+    "footer": {
+      "credit": "Een project van PolarNL Group",
+      "navigation": "Footerlinks",
+      "source": "Broncode"
+    }
+  },
   "search": {
     "placeholder": "Zoeken...",
     "notFound": "Niet gevonden."
