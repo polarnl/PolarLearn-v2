@@ -1,16 +1,16 @@
-FROM node:20-alpine AS base
+FROM node:24-alpine AS base
 WORKDIR /app
 RUN apk add --no-cache openssl \
   && corepack enable \
-  && corepack prepare pnpm@10.24.0 --activate
+  && corepack prepare pnpm@11.5.2 --activate
 
 FROM base AS development-dependencies-env
-COPY package.json pnpm-lock.yaml /app/
-RUN pnpm install
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /app/
+RUN pnpm install --frozen-lockfile
 
 FROM base AS production-dependencies-env
-COPY package.json pnpm-lock.yaml /app/
-RUN pnpm install --prod
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml /app/
+RUN pnpm install --prod --frozen-lockfile
 
 FROM base AS build-env
 COPY . /app/

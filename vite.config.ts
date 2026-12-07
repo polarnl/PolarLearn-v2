@@ -5,7 +5,7 @@ import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 import rsc from "@vitejs/plugin-rsc";
 import { unstable_reactRouterRSC as reactRouterRSC } from "@react-router/dev/vite";
-import { sentryReactRouter, type SentryReactRouterBuildOptions } from "@sentry/react-router";
+import { sentryReactRouter, type SentryReactRouterBuildOptions } from "@sentry/react-router/vite";
 
 const sentryConfig: SentryReactRouterBuildOptions = {
   org: "polarnl",

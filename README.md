@@ -36,7 +36,7 @@ If you want to set up PolarLearn for hosting, follow these instructions:
 
 ### Prerequisites
 - PostgreSQL >=16
-- NodeJS LTS
+- Node.js 24 LTS
 - (preferably) pnpm >=11.x.x
 
 ### Instructions
